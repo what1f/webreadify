@@ -31,7 +31,7 @@ public struct WeChatParser: WebReadifyParser {
         let author = try meta("author")
         let cover = try meta("og:image")
         let published = try Self.publicationDate(doc)
-        try body.select("script, style, template, noscript, [hidden]").remove()
+        try body.select("script, style, template, noscript, iframe, object, embed, form, foreignObject, [hidden]").remove()
         for element in try body.select("[style]") where element !== body {
             if try element.attr("style").jsTest(#"(?:^|;)\s*display\s*:\s*none\s*(?:!important\s*)?(?:;|$)"#, "i") {
                 try element.remove()
@@ -52,15 +52,7 @@ public struct WeChatParser: WebReadifyParser {
                 try img.attr("src", source)
             }
         }
-        // The editor uses empty paragraphs and sections for vertical spacing.
-        for block in try body.select("p, section").reversed() {
-            if try block.text().trimmed.isEmpty, try block.select("img, hr, table").isEmpty() {
-                try block.remove()
-            }
-        }
-        let allowed = try Whitelist.relaxed().addTags("section", "figure", "figcaption", "hr", "del", "s")
-            .removeTags("span")
-        let html = try SwiftSoup.clean(body.html(), page.url.absoluteString, allowed, doc.outputSettings()) ?? ""
+        let html = try WeChatArticleHTML.clean(body, baseURL: page.url)
         var markdown = MarkdownConverter.convert(html)
         guard !markdown.trimmed.isEmpty else { return nil }
         if context.options.includeCoverImage, !context.options.removeImages,
@@ -74,7 +66,7 @@ public struct WeChatParser: WebReadifyParser {
             site: account.nonEmpty ?? meta("og:site_name"), published: published,
             description: meta("og:description"), image: cover,
             language: doc.select("html").first()?.attr("lang") ?? "",
-            markdown: markdown, cleanHTML: html, rawHTML: context.options.includeRawHTML ? page.html : nil,
+            preferredFormat: .cleanHTML, markdown: markdown, cleanHTML: html, rawHTML: context.options.includeRawHTML ? page.html : nil,
             parser: name
         )
     }

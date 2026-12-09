@@ -18,5 +18,6 @@ let package = Package(
     targets: [
         .target(name: "WebReadify", dependencies: ["SwiftSoup"]),
         .executableTarget(name: "WebReadifyCLI", dependencies: ["WebReadify"]),
+        .testTarget(name: "WebReadifyTests", dependencies: ["WebReadify"]),
     ]
 )
